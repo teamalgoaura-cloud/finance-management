@@ -4,6 +4,8 @@ import { Bell, Menu, Plus } from "lucide-react";
 import { getUnreadCount } from "@/lib/dashboard";
 import NavLinks from "@/components/NavLinks";
 
+export const dynamic = "force-dynamic";
+
 const QUICK_ADD = [
   { label: "Add Client", href: "/clients" },
   { label: "Add Project", href: "/projects" },

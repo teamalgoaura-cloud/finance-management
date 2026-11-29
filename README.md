@@ -12,7 +12,9 @@ For an existing database, run `db/remove-auth.sql` once to remove the old login 
 For profit payouts on an existing database, run `db/add-profit-payouts.sql` in the Supabase SQL Editor.
 
 ## Deploy (Vercel)
-Add `DATABASE_URL` as an environment variable, push, deploy.
+In Supabase, open **Connect** and copy the **Transaction pooler** connection string.
+Set it as `DATABASE_URL` in Vercel's environment variables and redeploy.
+The app connects to Postgres when it serves a request.
 
 ## Built so far
 Layout (sidebar, header), dashboard.
