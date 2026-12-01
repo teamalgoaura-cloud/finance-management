@@ -166,3 +166,28 @@ export async function updateRecordAction(kind: string, id: string, data: FormDat
       redirect("/");
   }
 }
+
+export async function deleteRecordAction(kind: string, id: string) {
+  switch (kind) {
+    case "client":
+      await query("DELETE FROM clients WHERE id=$1", [id]);
+      redirect("/clients?deleted=1");
+    case "project":
+      await query("DELETE FROM projects WHERE id=$1", [id]);
+      redirect("/projects?deleted=1");
+    case "payment":
+      await query("DELETE FROM payments WHERE id=$1", [id]);
+      redirect("/finance?deleted=1");
+    case "task":
+      await query("DELETE FROM tasks WHERE id=$1", [id]);
+      redirect("/tasks?deleted=1");
+    case "expense":
+      await query("DELETE FROM expenses WHERE id=$1", [id]);
+      redirect("/expenses?deleted=1");
+    case "payout":
+      await query("DELETE FROM public.profit_payouts WHERE id=$1", [id]);
+      redirect("/finance?payout=deleted#profit-payouts");
+    default:
+      redirect("/");
+  }
+}

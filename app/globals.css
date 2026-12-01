@@ -103,6 +103,8 @@ h1, h2, h3, p { margin: 0; }
 .btn-primary { background: var(--orange); border-color: var(--orange); color: #fff; font-weight: 600; }
 .btn-primary:hover { background: #e86e00; }
 .btn-primary:disabled { opacity: 0.7; cursor: wait; }
+.btn-danger { color: var(--red); border-color: #fecaca; background: #fff; }
+.btn-danger:hover { background: #fef2f2; }
 .btn-block { width: 100%; justify-content: center; height: 44px; }
 
 /* ---------- Page + cards ---------- */
@@ -154,16 +156,14 @@ h1, h2, h3, p { margin: 0; }
 .data-field input:focus, .data-field select:focus, .data-field textarea:focus { outline: 2px solid var(--logo-blue); outline-offset: 0; }
 .data-field-wide { grid-column: 1 / -1; }
 .data-form-actions { grid-column: 1 / -1; display: flex; justify-content: flex-end; }
-.record-edit { display: inline-block; }
-.record-edit > summary { list-style: none; cursor: pointer; }
-.record-edit > summary::-webkit-details-marker { display: none; }
-.record-edit-panel {
-  position: fixed; z-index: 100; top: 50%; left: 50%; transform: translate(-50%, -50%);
-  width: min(760px, calc(100vw - 32px)); max-height: 82vh; overflow: auto;
-  padding: 20px; border: 1px solid var(--border); border-radius: var(--radius); background: #fff;
-  box-shadow: 0 20px 60px rgba(11, 31, 58, 0.28);
-}
-.record-edit-panel .data-form { max-height: calc(82vh - 40px); overflow: auto; }
+.record-actions { display: flex; align-items: center; gap: 8px; }
+.record-actions form { margin: 0; }
+.record-modal-backdrop { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 16px; background: rgba(11, 31, 58, 0.55); }
+.record-modal { width: min(760px, 100%); max-height: 90vh; overflow: auto; padding: 22px; border: 1px solid var(--border); border-radius: var(--radius); background: #fff; box-shadow: 0 20px 60px rgba(11, 31, 58, 0.28); }
+.record-modal-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+.record-modal-heading h2 { font-size: 18px; font-weight: 600; }
+.record-modal-close { display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font: inherit; font-size: 28px; line-height: 1; cursor: pointer; }
+.record-modal-close:hover { background: #eef2f7; color: var(--text); }
 .data-list { padding: 0; overflow: hidden; }
 .data-table-wrap { overflow-x: auto; }
 .data-list table { width: 100%; border-collapse: collapse; text-align: left; }

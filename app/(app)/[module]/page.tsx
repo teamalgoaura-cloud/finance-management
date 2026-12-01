@@ -5,7 +5,8 @@ import { query } from "@/lib/db";
 import { fmtDate, todayIST } from "@/lib/format";
 import { MODULE_TITLES } from "@/lib/nav";
 import { getProfitOverview, type ProfitOverview, type ProfitPayout } from "@/lib/profit";
-import { createClientAction, createExpenseAction, createPaymentAction, createProjectAction, createTaskAction, saveProfitPayoutAction, updateRecordAction } from "@/lib/data-actions";
+import { createClientAction, createExpenseAction, createPaymentAction, createProjectAction, createTaskAction, deleteRecordAction, saveProfitPayoutAction, updateRecordAction } from "@/lib/data-actions";
+import RecordEditModal from "@/components/RecordEditModal";
 
 type Client = { id: string; client_name: string; client_type?: string | null; industry?: string | null; company_name: string | null; website?: string | null; email: string | null; phone: string | null; country?: string | null; state?: string | null; city?: string | null; address?: string | null; acquisition_source?: string | null; description?: string | null; notes?: string | null; status: string };
 type Project = { id: string; client_id: string; project_name: string; description: string | null; client_name: string; status: string; priority: string; start_date: string | Date | null; deadline: string | Date | null };
@@ -36,9 +37,6 @@ const EditSelect = ({ label, name, value, options, emptyLabel = "Select..." }: {
 );
 const EditTextArea = ({ label, name, value }: { label: string; name: string; value?: string | null }) => (
   <label className="data-field data-field-wide">{label}<textarea name={name} rows={3} defaultValue={value ?? ""} /></label>
-);
-const EditDetails = ({ action, children }: { action: (data: FormData) => void | Promise<void>; children: React.ReactNode }) => (
-  <details className="record-edit"><summary className="btn">Edit</summary><div className="record-edit-panel"><form action={action} className="data-form">{children}<div className="data-form-actions"><button className="btn btn-primary" type="submit">Save changes</button></div></form></div></details>
 );
 const Empty = ({ colSpan }: { colSpan: number }) => <tr><td colSpan={colSpan} className="empty-cell">No records yet.</td></tr>;
 const displayDate = (date: string | Date | null) => {
@@ -85,6 +83,7 @@ function ProfitPayouts({ overview, status }: { overview: ProfitOverview; status?
     </div>
     <p className="stat-label profit-description">All-time profit is received payments minus refunds and recorded expenses.</p>
     {status === "saved" && <p className="form-success" role="status">Payout saved.</p>}
+    {status === "deleted" && <p className="form-success" role="status">Payout deleted.</p>}
     {status === "invalid" && <p className="form-error profit-description" role="alert">Enter a valid date and at least one positive payout amount with up to two decimal places.</p>}
     {status === "missing" && <p className="form-error profit-description" role="alert">That payout could not be found.</p>}
     {payouts ? <>
@@ -99,18 +98,18 @@ function ProfitPayouts({ overview, status }: { overview: ProfitOverview; status?
           <td>{money(entry.rishab_amount_inr, "INR")}</td>
           <td>{money(entry.aarti_amount_inr, "INR")}</td>
           <td className="payout-notes">{entry.notes || "—"}</td>
-          <td><EditDetails action={saveProfitPayoutAction.bind(null, entry.id, "edit")}>
+          <td><RecordEditModal action={saveProfitPayoutAction.bind(null, entry.id, "edit")} deleteAction={deleteRecordAction.bind(null, "payout", entry.id)} kind="payout">
             <PayoutFields entry={entry} />
-          </EditDetails></td>
+          </RecordEditModal></td>
         </tr>) : <Empty colSpan={5} />}
       </Table>
     </> : <p className="card">Payout tracking requires a database update.</p>}
   </section>;
 }
 
-export default async function ModulePage({ params, searchParams }: { params: Promise<{ module: string }>; searchParams: Promise<{ created?: string; updated?: string; error?: string; payout?: string }> }) {
+export default async function ModulePage({ params, searchParams }: { params: Promise<{ module: string }>; searchParams: Promise<{ created?: string; updated?: string; deleted?: string; error?: string; payout?: string }> }) {
   const { module } = await params;
-  const { created, updated, error, payout } = await searchParams;
+  const { created, updated, deleted, error, payout } = await searchParams;
   const title = MODULE_TITLES[module];
   if (!title) notFound();
 
@@ -125,7 +124,7 @@ export default async function ModulePage({ params, searchParams }: { params: Pro
       </AddForm>
       <Table headers={["Client", "Company", "Email", "Phone", "Status", "Actions"]}>{clients.length ? clients.map((c) => <tr key={c.id}>
         <td><b>{c.client_name}</b></td><td>{c.company_name || "-"}</td><td>{c.email || "-"}</td><td>{c.phone || "-"}</td><td>{c.status}</td>
-        <td><EditDetails action={updateRecordAction.bind(null, "client", c.id)}>
+        <td><RecordEditModal action={updateRecordAction.bind(null, "client", c.id)} deleteAction={deleteRecordAction.bind(null, "client", c.id)} kind="client">
           <EditField label="Client name" name="client_name" value={c.client_name} required /><EditField label="Company" name="company_name" value={c.company_name} />
           <EditField label="Email" name="email" type="email" value={c.email} /><EditField label="Phone" name="phone" type="tel" value={c.phone} />
           <EditField label="Client type" name="client_type" value={c.client_type} /><EditField label="Industry" name="industry" value={c.industry} />
@@ -133,7 +132,7 @@ export default async function ModulePage({ params, searchParams }: { params: Pro
           <EditField label="State" name="state" value={c.state} /><EditField label="Country" name="country" value={c.country} />
           <EditField label="Address" name="address" value={c.address} /><EditField label="Acquisition source" name="acquisition_source" value={c.acquisition_source} />
           <EditField label="Status" name="status" value={c.status} /><EditTextArea label="Description" name="description" value={c.description} /><EditTextArea label="Notes" name="notes" value={c.notes} />
-        </EditDetails></td>
+        </RecordEditModal></td>
       </tr>) : <Empty colSpan={6} />}</Table>
     </>;
   } else if (module === "projects") {
@@ -150,13 +149,13 @@ export default async function ModulePage({ params, searchParams }: { params: Pro
       </AddForm>
       <Table headers={["Project", "Client", "Status", "Priority", "Deadline", "Actions"]}>{projects.length ? projects.map((p) => <tr key={p.id}>
         <td><b>{p.project_name}</b></td><td>{p.client_name}</td><td>{p.status.replaceAll("_", " ")}</td><td>{p.priority}</td><td>{displayDate(p.deadline)}</td>
-        <td><EditDetails action={updateRecordAction.bind(null, "project", p.id)}>
+        <td><RecordEditModal action={updateRecordAction.bind(null, "project", p.id)} deleteAction={deleteRecordAction.bind(null, "project", p.id)} kind="project">
           <EditSelect label="Client" name="client_id" value={p.client_id} options={clients} emptyLabel="Choose a client" />
           <EditField label="Project name" name="project_name" value={p.project_name} required /><EditTextArea label="Description" name="description" value={p.description} />
           <EditSelect label="Status" name="status" value={p.status} options={["upcoming", "on_board", "in_progress", "on_hold", "completed"].map((v) => ({ id: v, label: v.replaceAll("_", " ") }))} />
           <EditSelect label="Priority" name="priority" value={p.priority} options={["low", "medium", "high", "urgent"].map((v) => ({ id: v, label: v }))} />
           <EditField label="Start date" name="start_date" type="date" value={dateInputValue(p.start_date)} /><EditField label="Deadline" name="deadline" type="date" value={dateInputValue(p.deadline)} />
-        </EditDetails></td>
+        </RecordEditModal></td>
       </tr>) : <Empty colSpan={6} />}</Table>
     </>;
   } else if (module === "finance") {
@@ -176,14 +175,14 @@ export default async function ModulePage({ params, searchParams }: { params: Pro
       </AddForm>
       <Table headers={["Date", "Client", "Project", "Amount", "Status", "Actions"]}>{payments.length ? payments.map((p) => <tr key={p.id}>
         <td>{displayDate(p.payment_date)}</td><td>{p.client_name}</td><td>{p.project_name}</td><td>{money(p.amount, p.currency)}</td><td>{p.status}</td>
-        <td><EditDetails action={updateRecordAction.bind(null, "payment", p.id)}>
+        <td><RecordEditModal action={updateRecordAction.bind(null, "payment", p.id)} deleteAction={deleteRecordAction.bind(null, "payment", p.id)} kind="payment">
           <EditSelect label="Project" name="project_id" value={p.project_id} options={projects} emptyLabel="Choose a project" />
           <EditField label="Amount (INR)" name="amount" type="number" value={p.amount} required />
           <EditSelect label="Payment method" name="payment_method" value={p.payment_method} options={["upi", "bank_transfer", "cash", "card", "cheque", "other"].map((v) => ({ id: v, label: v.replaceAll("_", " ") }))} />
           <EditSelect label="Status" name="status" value={p.status} options={["received", "pending", "failed", "cancelled"].map((v) => ({ id: v, label: v }))} />
           <EditField label="Payment date" name="payment_date" type="datetime-local" value={dateTimeInputValue(p.payment_date)} />
           <EditField label="Transaction reference" name="transaction_reference" value={p.transaction_reference} /><EditTextArea label="Notes" name="notes" value={p.notes} />
-        </EditDetails></td>
+        </RecordEditModal></td>
       </tr>) : <Empty colSpan={6} />}</Table>
     </>;
   } else if (module === "tasks") {
@@ -199,12 +198,12 @@ export default async function ModulePage({ params, searchParams }: { params: Pro
       </AddForm>
       <Table headers={["Task", "Project", "Status", "Priority", "Due date", "Actions"]}>{tasks.length ? tasks.map((t) => <tr key={t.id}>
         <td><b>{t.title}</b></td><td>{t.project_name || "-"}</td><td>{t.status.replaceAll("_", " ")}</td><td>{t.priority}</td><td>{displayDate(t.due_date)}</td>
-        <td><EditDetails action={updateRecordAction.bind(null, "task", t.id)}>
+        <td><RecordEditModal action={updateRecordAction.bind(null, "task", t.id)} deleteAction={deleteRecordAction.bind(null, "task", t.id)} kind="task">
           <EditField label="Task title" name="title" value={t.title} required /><EditSelect label="Project" name="project_id" value={t.project_id} options={projects} emptyLabel="No project" />
           <EditSelect label="Status" name="status" value={t.status} options={["todo", "in_progress", "review", "completed", "blocked"].map((v) => ({ id: v, label: v.replaceAll("_", " ") }))} />
           <EditSelect label="Priority" name="priority" value={t.priority} options={["low", "medium", "high", "urgent"].map((v) => ({ id: v, label: v }))} />
           <EditField label="Due date" name="due_date" type="date" value={dateInputValue(t.due_date)} /><EditTextArea label="Description" name="description" value={t.description} />
-        </EditDetails></td>
+        </RecordEditModal></td>
       </tr>) : <Empty colSpan={6} />}</Table>
     </>;
   } else if (module === "expenses") {
@@ -220,12 +219,12 @@ export default async function ModulePage({ params, searchParams }: { params: Pro
       </AddForm>
       <Table headers={["Date", "Expense", "Category", "Project", "Amount", "Actions"]}>{expenses.length ? expenses.map((e) => <tr key={e.id}>
         <td>{displayDate(e.expense_date)}</td><td><b>{e.title}</b></td><td>{e.category || "-"}</td><td>{e.project_name || "-"}</td><td>{money(e.total_amount, e.currency)}</td>
-        <td><EditDetails action={updateRecordAction.bind(null, "expense", e.id)}>
+        <td><RecordEditModal action={updateRecordAction.bind(null, "expense", e.id)} deleteAction={deleteRecordAction.bind(null, "expense", e.id)} kind="expense">
           <EditField label="Expense title" name="title" value={e.title} required /><EditSelect label="Related project" name="project_id" value={e.project_id} options={projects} emptyLabel="General expense (no project)" />
           <EditField label="Amount (INR)" name="total_amount" type="number" value={e.total_amount} required /><EditField label="Category" name="category" value={e.category} />
           <EditField label="Vendor" name="vendor_name" value={e.vendor_name} /><EditField label="Expense date" name="expense_date" type="date" value={dateInputValue(e.expense_date)} />
           <EditField label="Due date" name="due_date" type="date" value={dateInputValue(e.due_date)} /><EditTextArea label="Description" name="description" value={e.description} /><EditTextArea label="Notes" name="notes" value={e.notes} />
-        </EditDetails></td>
+        </RecordEditModal></td>
       </tr>) : <Empty colSpan={6} />}</Table>
     </>;
   } else {
@@ -235,6 +234,7 @@ export default async function ModulePage({ params, searchParams }: { params: Pro
   return <>
     <div className="page-head"><h1>{title}</h1><p>Manage {title.toLowerCase()}.</p></div>
     {(created || updated) && <p className="form-success" role="status">{updated ? "Changes saved successfully." : "Saved successfully."}</p>}
+    {deleted && <p className="form-success" role="status">Record deleted.</p>}
     {error && <p className="form-error" role="alert">Please complete the required fields and try again.</p>}
     {content}
   </>;
